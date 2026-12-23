@@ -1,0 +1,60 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Store and stats · THE RANJAN TIMES</title><link rel="stylesheet" href="/style.css"></head><body>
+<div class="wrap"><div class="top"><a href="/admin.html">← Newsroom</a><a href="#" id="lo">Log out</a></div>
+<header class="mast"><h1>Store &amp; stats</h1></header>
+<div id="gate" class="err" style="padding:20px"></div>
+<div id="app" style="display:none;padding:20px 0">
+<h2>Visitors, last 7 days</h2><div id="stats" class="meta">Loading…</div>
+<h2 id="ft" style="margin-top:28px">New issue</h2>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><input id="number" type="number" min="1" placeholder="Issue number"><input id="price" type="number" min="1" placeholder="Price in ₹"></div>
+<input id="title" placeholder="Title (for example: The Winter Edition)" maxlength="200">
+<textarea id="description" rows="3" placeholder="What is inside this issue?"></textarea>
+<label>Cover image</label><input type="file" id="cover" accept="image/*"><div id="pv"></div>
+<label>Newspaper PDF (max 40 MB)</label><input type="file" id="pdf" accept="application/pdf,.pdf"><div class="meta" id="cur"></div>
+<label style="display:block;margin-top:10px"><input type="checkbox" id="published" style="width:auto"> On sale (needs a PDF)</label>
+<div style="margin:12px 0"><button class="btn" id="save">Save issue</button> <button class="btn alt" id="clear">Clear</button> <span class="err" id="msg"></span></div>
+<h2>All issues</h2><table><thead><tr><th>Issue</th><th>Title</th><th>Price</th><th>Status</th><th>Sold</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+</div></div>
+<script>
+const $=s=>document.querySelector(s);let editing=null,coverData=null,curCover='';
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const post=(a,b)=>fetch('/api/shop?action='+a,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+$('#lo').onclick=async e=>{e.preventDefault();await fetch('/api/auth?action=logout');location.href='/'};
+function showPv(src){const p=$('#pv');p.replaceChildren();if(!src)return;const i=el('img');i.src=src;i.style.cssText='max-width:160px;display:block;margin:4px 0';
+ const b=el('button','btn alt','Remove cover');b.type='button';b.onclick=()=>{coverData=null;curCover='';showPv('')};p.append(i,b)}
+function clear(){editing=null;coverData=null;curCover='';['number','price','title','description'].forEach(k=>$('#'+k).value='');$('#pdf').value='';$('#published').checked=false;$('#cur').textContent='';$('#ft').textContent='New issue';showPv('')}
+$('#clear').onclick=clear;
+$('#cover').onchange=e=>{const f=e.target.files[0];if(!f)return;const u=URL.createObjectURL(f);const im=new Image();
+ im.onload=()=>{const k=Math.min(1,900/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+  c.getContext('2d').drawImage(im,0,0,c.width,c.height);coverData=c.toDataURL('image/jpeg',.82);URL.revokeObjectURL(u);showPv(coverData)};
+ im.onerror=()=>{$('#msg').textContent='Could not read that image.'};im.src=u;e.target.value=''};
+async function uploadPdf(id,f,say){
+ const CH=2*1024*1024,parts=Math.ceil(f.size/CH);
+ for(let i=0;i<parts;i++){
+  const buf=new Uint8Array(await f.slice(i*CH,(i+1)*CH).arrayBuffer());let bin='';
+  for(let j=0;j<buf.length;j+=0x8000)bin+=String.fromCharCode.apply(null,buf.subarray(j,j+0x8000));
+  say('Uploading PDF '+(i+1)+' of '+parts+'…');
+  const r=await post('chunk',{id,part:i,data:btoa(bin)});if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error||'Upload failed')}}
+ const r=await post('finish',{id,name:f.name,parts});if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error||'Upload failed')}}
+$('#save').onclick=async()=>{const m=$('#msg');const f=$('#pdf').files[0];
+ if(f&&(f.size>40*1024*1024||!/\.pdf$/i.test(f.name))){m.textContent='PDF files only, max 40 MB.';return}
+ const body={id:editing,number:$('#number').value,title:$('#title').value,description:$('#description').value,price:$('#price').value,cover:coverData||curCover,published:$('#published').checked};
+ try{m.textContent='Saving…';let r=await post('save',body),j=await r.json();if(!r.ok)throw new Error(j.error||'Failed');
+  if(f){await uploadPdf(j.id,f,t=>m.textContent=t);body.id=j.id;r=await post('save',body);j=await r.json();if(!r.ok)throw new Error(j.error||'Failed')}
+  m.textContent='Saved.';clear();load()}catch(e){m.textContent=e.message||'Failed'}};
+async function load(){const j=await (await fetch('/api/shop?action=list&all=1')).json();const t=$('#rows');t.replaceChildren();
+ j.issues.forEach(a=>{const tr=document.createElement('tr');
+  const st=!a.file_name?'No PDF':a.published?'On sale':'Draft';
+  [a.number,a.title,'₹'+(a.price_paise/100),st,a.sold].forEach(x=>{const td=document.createElement('td');td.textContent=x;tr.append(td)});
+  const td=document.createElement('td');
+  const e=el('button','btn alt','Edit');e.onclick=()=>{editing=a.id;coverData=null;curCover=a.cover||'';$('#number').value=a.number;$('#price').value=a.price_paise/100;$('#title').value=a.title;$('#description').value=a.description||'';$('#published').checked=a.published;$('#pdf').value='';
+   $('#cur').textContent=a.file_name?('Current PDF: '+a.file_name+'. Choose a file only to replace it.'):'No PDF uploaded yet.';$('#ft').textContent='Edit issue';showPv(a.cover);scrollTo(0,0)};
+  const d=el('button','btn alt','Delete');d.style.marginLeft='6px';d.onclick=async()=>{if(!confirm('Delete this issue?'))return;const r=await post('delete',{id:a.id});const x=await r.json();if(!r.ok)alert(x.error);load()};
+  td.append(e,d);tr.append(td);t.append(tr)})}
+async function stats(){const s=$('#stats');try{const r=await fetch('/api/track');const j=await r.json();s.replaceChildren();
+ s.append(el('p',null,j.views+' page views from '+j.visitors+' visitors. Only people who accepted analytics cookies are counted.'));
+ j.top.forEach(x=>s.append(el('div',null,x.views+' · '+x.path)))}catch{s.textContent='Could not load stats.'}}
+(async()=>{const u=await (await fetch('/api/auth?action=me')).json();
+ if(u.role!=='admin'){$('#gate').textContent='Admins only.';const a=el('a',null,' Admin sign in');a.href='/admin-login.html';$('#gate').append(a);return}
+ $('#app').style.display='block';stats();load()})();
+</script></body></html>
