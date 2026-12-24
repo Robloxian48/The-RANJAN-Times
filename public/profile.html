@@ -1,0 +1,35 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>My profile · THE RANJAN TIMES</title><link rel="stylesheet" href="/style.css">
+<style>.big{width:140px;height:140px;border-radius:50%;overflow:hidden;background:#1a5fb4;color:#fff;display:flex;align-items:center;justify-content:center;font:700 56px Arial,sans-serif;margin:0 auto 12px}.big img{width:100%;height:100%;object-fit:cover}</style></head><body>
+<div class="wrap"><div class="top"><a href="/" id="back">← Back to site</a><span></span></div>
+<header class="mast"><h1><a href="/" style="text-decoration:none">THE RANJAN TIMES</a></h1></header>
+<div id="gate" class="err" style="padding:20px"></div>
+<div id="app" style="display:none;max-width:420px;margin:30px auto;text-align:center">
+<div class="big" id="pic"></div>
+<h2 id="name" style="margin:0"></h2><div class="meta" id="role"></div>
+<div style="text-align:left;margin-top:20px"><label>Choose a picture</label>
+<input type="file" id="f" accept="image/*">
+<div class="meta">It is cropped to a square. Only you can see it. It is never shown to the public.</div></div>
+<div style="margin:14px 0"><button class="btn" id="save" disabled>Save picture</button> <button class="btn alt" id="rm">Remove picture</button></div>
+<div class="err" id="msg"></div>
+</div>
+<footer>© THE RANJAN TIMES · <a href="/privacy.html">Privacy and cookies</a> · <a href="#" onclick="rtConsent();return false">Cookie settings</a></footer>
+</div>
+<script>
+const $=s=>document.querySelector(s);let data=null,uname='';
+function show(src){const p=$('#pic');p.replaceChildren();if(src){const i=document.createElement('img');i.alt='';i.src=src;i.onerror=()=>show(null);p.append(i)}else p.textContent=(uname[0]||'?').toUpperCase()}
+$('#f').onchange=e=>{const f=e.target.files[0];if(!f)return;const u=URL.createObjectURL(f);const im=new Image();
+ im.onload=()=>{const S=256,m=Math.min(im.width,im.height);const c=document.createElement('canvas');c.width=c.height=S;
+  c.getContext('2d').drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,S,S);data=c.toDataURL('image/jpeg',.85);URL.revokeObjectURL(u);
+  show(data);$('#save').disabled=false;$('#msg').textContent=''};
+ im.onerror=()=>{$('#msg').textContent='Could not read that picture.'};im.src=u;e.target.value=''};
+$('#save').onclick=async()=>{const r=await fetch('/api/profile',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:data})});
+ if(r.ok){data=null;$('#save').disabled=true;$('#msg').textContent='Saved.';show('/api/profile?t='+Date.now())}else{const j=await r.json().catch(()=>({}));$('#msg').textContent=j.error||'Could not save.'}};
+$('#rm').onclick=async()=>{const r=await fetch('/api/profile',{method:'DELETE'});if(r.ok){data=null;$('#save').disabled=true;$('#msg').textContent='Picture removed.';show(null)}};
+(async()=>{const u=await (await fetch('/api/auth?action=me')).json();
+ if(!u.username){$('#gate').textContent='Please sign in to see your profile. ';
+  [['/login.html?next=/profile.html','Reader sign in'],['/admin-login.html','Admin sign in']].forEach(([h,t],i)=>{const a=document.createElement('a');a.href=h;a.textContent=t;$('#gate').append(i?' · ':'',a)});return}
+ uname=u.username;$('#name').textContent=u.username;$('#role').textContent=u.role==='admin'?'Admin':'Reader';
+ if(u.role==='admin'){const b=$('#back');b.href='/admin.html';b.textContent='← Back to the newsroom'}
+ $('#app').style.display='block';show('/api/profile?t='+Date.now())})();
+</script><script src="/consent.js"></script></body></html>

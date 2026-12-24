@@ -23,7 +23,7 @@ $('#date').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',m
 $('#yr').textContent=new Date().getFullYear();
 fetch('/api/auth?action=me').then(r=>r.json()).then(u=>{if(u.username){const w=$('#who');w.textContent='';
  if(u.role==='admin'){const a=el('a',null,'Newsroom');a.href='/admin.html';w.append(a,' · ')}
- w.append(u.username+' · ');const o=el('a',null,'Log out');o.href='#';o.onclick=async e=>{e.preventDefault();await fetch('/api/auth?action=logout');location.reload()};w.append(o)}});
+ const p=el('a','avatar');p.href='/profile.html';p.title='Your profile';const im=el('img');im.alt='';im.src='/api/profile?t='+Date.now();im.onerror=()=>{im.remove();p.textContent=u.username[0].toUpperCase()};p.append(im);w.append(p,u.username+' · ');const o=el('a',null,'Log out');o.href='#';o.onclick=async e=>{e.preventDefault();await fetch('/api/auth?action=logout');location.reload()};w.append(o)}});
 $('#q').oninput=e=>{query=e.target.value.trim().toLowerCase();if(/^#\d+$/.test(location.hash))location.hash='';else route()};
 addEventListener('scroll',()=>{const h=document.documentElement;const on=/^#\d+$/.test(location.hash);$('#prog').style.width=on?(h.scrollTop/((h.scrollHeight-h.clientHeight)||1)*100)+'%':'0'});
 function nav(){const n=$('#nav');n.textContent='';cats.forEach(c=>{const a=el('a',c===cat?'on':'',c);a.dataset.cat=c;a.href='#';a.onclick=e=>{e.preventDefault();cat=c;location.hash='';route()};n.append(a)})}
