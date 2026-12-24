@@ -1,0 +1,23 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Visitor stats · THE RANJAN TIMES</title><link rel="stylesheet" href="/style.css"></head><body>
+<div class="wrap"><div class="top"><a href="/admin.html">← Newsroom</a><a href="#" id="lo">Log out</a></div>
+<header class="mast"><h1>Visitor stats</h1></header>
+<div id="gate" class="err" style="padding:20px"></div>
+<div id="app" style="display:none;padding:20px 0">
+<h2>Last 7 days</h2><div id="stats">Loading…</div>
+<p class="meta" style="margin-top:20px">Only visitors who accepted analytics cookies are counted.</p>
+</div></div>
+<script>
+const $=s=>document.querySelector(s);
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+$('#lo').onclick=async e=>{e.preventDefault();await fetch('/api/auth?action=logout');location.href='/'};
+(async()=>{const u=await (await fetch('/api/auth?action=me')).json();
+ if(u.role!=='admin'){$('#gate').textContent='Admins only.';const a=el('a',null,' Admin sign in');a.href='/admin-login.html';$('#gate').append(a);return}
+ $('#app').style.display='block';const s=$('#stats');
+ try{const j=await (await fetch('/api/track')).json();s.replaceChildren();
+  s.append(el('p',null,j.views+' page views from '+j.visitors+' visitors'));
+  s.append(el('h3',null,'Top pages'));
+  if(!j.top.length)s.append(el('p','meta','No visits recorded yet.'));
+  j.top.forEach(x=>s.append(el('div',null,x.views+' views · '+x.path)))}
+ catch{s.textContent='Could not load stats.'}})();
+</script></body></html>
