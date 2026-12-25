@@ -1,0 +1,73 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>THE RANJAN TIMES</title><link rel="stylesheet" href="/style.css"></head><body>
+<div id="prog"></div>
+<div class="wrap">
+<div class="top"><span id="date"></span><span class="tools"><input id="q" type="search" placeholder="Search news" aria-label="Search"><button id="dm" class="btn alt" title="Dark / light mode">◐</button><span id="who"><a href="/login.html">Log in</a></span></span></div>
+<header class="mast"><h1><a href="/" style="text-decoration:none">THE RANJAN TIMES</a></h1></header>
+</div>
+<div class="navbar"><div class="wrap"><nav id="nav"></nav></div></div>
+<div class="wrap">
+<div class="tick" id="tick" style="display:none"><b>LATEST</b><div class="trk"><div id="tk"></div></div></div>
+<main id="main"></main>
+<footer>© <span id="yr"></span> THE RANJAN TIMES · All the news that's fit to read<br><a href="/privacy.html">Privacy &amp; cookies</a> · <a href="#" onclick="rtConsent();return false">Cookie settings</a></footer>
+</div>
+<script>
+const cats=['All','World','Politics','Business','Tech','Science','Sports','Arts'];
+let all=[],cat='All',query='',loaded=false;
+const $=s=>document.querySelector(s);
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const fmt=d=>new Date(d).toLocaleDateString(undefined,{month:'long',day:'numeric',year:'numeric'});
+try{const t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch{}
+$('#dm').onclick=()=>{const d=document.documentElement;const dark=d.dataset.theme?d.dataset.theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches;d.dataset.theme=dark?'light':'dark';try{localStorage.setItem('theme',d.dataset.theme)}catch{}};
+$('#date').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+$('#yr').textContent=new Date().getFullYear();
+fetch('/api/auth?action=me').then(r=>r.json()).then(u=>{if(u.username){const w=$('#who');w.textContent='';
+ if(u.role==='admin'){const a=el('a',null,'Newsroom');a.href='/admin.html';w.append(a,' · ')}
+ const p=el('a','avatar');p.href='/profile.html';p.title='Your profile';const im=el('img');im.alt='';im.src='/api/profile?t='+Date.now();im.onerror=()=>{im.remove();p.textContent=u.username[0].toUpperCase()};p.append(im);w.append(p,u.username+' · ');const o=el('a',null,'Log out');o.href='#';o.onclick=async e=>{e.preventDefault();await fetch('/api/auth?action=logout');location.reload()};w.append(o)}});
+$('#q').oninput=e=>{query=e.target.value.trim().toLowerCase();if(/^#\d+$/.test(location.hash))location.hash='';else route()};
+addEventListener('scroll',()=>{const h=document.documentElement;const on=/^#\d+$/.test(location.hash);$('#prog').style.width=on?(h.scrollTop/((h.scrollHeight-h.clientHeight)||1)*100)+'%':'0'});
+function nav(){const n=$('#nav');n.textContent='';cats.forEach(c=>{const a=el('a',c===cat?'on':'',c);a.dataset.cat=c;a.href='#';a.onclick=e=>{e.preventDefault();cat=c;location.hash='';route()};n.append(a)})}
+function card(a,big){const d=el('div',big?'lead':'card');d.dataset.cat=a.category;
+ if(a.image_url){const i=el('img');i.src=a.image_url;i.alt='';i.loading='lazy';d.append(i)}else{d.append(el('div','ph',a.category))}
+ d.append(el('div','kicker',(a.pinned?'BREAKING · ':'')+a.category));
+ const h=el(big?'h2':'h3');const l=el('a',null,a.title);l.href='#'+a.id;h.append(l);d.append(h,el('p','sum',a.summary),el('div','meta',(a.author?'By '+a.author+' · ':'')+fmt(a.created_at)));return d}
+function ticker(){const t=$('#tk');t.textContent='';all.slice(0,6).forEach(a=>{const l=el('a',null,a.title);l.href='#'+a.id;t.append(l)});$('#tick').style.display=all.length?'flex':'none';const bb=document.querySelector('#tick b');if(bb)bb.textContent=all.some(a=>a.pinned)?'BREAKING':'LATEST'}
+async function article(id,m){
+ const r=await fetch('/api/articles?id='+id);if(!r.ok){m.append(el('p',null,'Article not found.'));return}
+ const a=await r.json();document.title=a.title+' · THE RANJAN TIMES';
+ const w=el('article','article');w.dataset.cat=a.category;
+ const back=el('a','meta','← All stories');back.href='#';
+ const mins=Math.max(1,Math.round(a.body.split(/\s+/).filter(Boolean).length/200));
+ const sh=el('button','btn alt','Share');sh.style.margin='10px 0';
+ sh.onclick=()=>{const u=location.href;if(navigator.share)navigator.share({title:a.title,url:u}).catch(()=>{});else if(navigator.clipboard)navigator.clipboard.writeText(u).then(()=>sh.textContent='Link copied ✓')};
+ w.append(back,el('div','kicker',(a.pinned?'BREAKING · ':'')+a.category),el('h1',null,a.title),el('p','sum dek',a.summary),el('div','meta',(a.author?'By '+a.author+' · ':'')+fmt(a.created_at)+' · '+mins+' min read'),sh);
+ if(a.image_url){const i=el('img');i.src=a.image_url;i.alt='';i.style.cssText='width:100%;margin:8px 0 18px';w.append(i)}
+ a.body.split(/\n\s*\n/).forEach((p,i)=>w.append(el('p',i===0?'first':null,p)));
+ m.append(w);
+ const rel=all.filter(x=>x.category===a.category&&x.id!==a.id).slice(0,3);
+ if(rel.length){const s=el('div','relwrap');s.append(el('h3','relh','More in '+a.category));const g=el('div','more');rel.forEach(x=>g.append(card(x)));s.append(g);m.append(s)}
+ scrollTo(0,0)}
+async function pollInto(box){
+ let d;try{d=await (await fetch('/api/poll')).json()}catch{return}
+ if(!d.poll)return;const p=d.poll;box.textContent='';
+ box.append(el('div','kicker','Poll of the day'),el('h3','pq',p.question));
+ const voted=p.myVote!==null&&p.myVote!==undefined,showRes=voted||!d.loggedIn,total=p.counts.reduce((a,b)=>a+b,0);
+ p.options.forEach((o,i)=>{
+  if(!showRes){const b=el('button','btn alt popt',o);b.onclick=async()=>{const r=await fetch('/api/poll?action=vote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pollId:p.id,choice:i})});if(r.ok)pollInto(box);else{const j=await r.json().catch(()=>({}));box.append(el('div','err',j.error||'Could not vote'))}};box.append(b)}
+  else{const pct=total?Math.round(p.counts[i]*100/total):0;const row=el('div','prow'),bar=el('div','pbar');bar.style.width=pct+'%';row.append(bar,el('span','plabel',(voted&&p.myVote===i?'✓ ':'')+o),el('span','ppct',pct+'%'));box.append(row)}});
+ const m2=el('div','meta');
+ if(!d.loggedIn){const a=el('a',null,'Log in to vote');a.href='/login.html';m2.append(a,' · '+total+' vote'+(total===1?'':'s'))}else if(voted)m2.textContent=total+' vote'+(total===1?'':'s');
+ if(m2.textContent)box.append(m2)}
+async function route(){
+ nav();const m=$('#main');m.textContent='';const id=location.hash.slice(1);
+ if(!loaded){try{const j=await (await fetch('/api/articles')).json();all=Array.isArray(j)?j:[]}catch{all=[]}loaded=true;ticker()}
+ document.title='THE RANJAN TIMES';
+ if(/^\d+$/.test(id)){await article(id,m);return}
+ const list=all.filter(a=>(cat==='All'||a.category===cat)&&(!query||(a.title+' '+a.summary).toLowerCase().includes(query)));
+ if(query)m.append(el('h2','relh','Results for “'+query+'”'));
+ if(!list.length){m.append(el('p','sum',query?'No stories match your search.':'No stories yet.'));return}
+ if(query){const g=el('div','more');list.forEach(a=>g.append(card(a)));m.append(g);return}
+ const g=el('div','grid');g.append(card(list[0],true));const side=el('div');list.slice(1,4).forEach(a=>side.append(card(a)));g.append(side);m.append(g);if(cat==='All'){const pb=el('div','pollbox');m.append(pb);pollInto(pb)}
+ if(list.length>4){const mo=el('div','more');list.slice(4).forEach(a=>mo.append(card(a)));m.append(mo)}}
+addEventListener('hashchange',route);route();
+</script><script src="/consent.js"></script><script src="/theme.js"></script><script src="/bot.js"></script></body></html>
