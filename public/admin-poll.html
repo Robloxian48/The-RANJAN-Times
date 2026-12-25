@@ -1,0 +1,38 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Polls · THE RANJAN TIMES</title><link rel="stylesheet" href="/style.css"></head><body>
+<div class="wrap"><div class="top"><a href="/admin.html">← Newsroom</a><a href="#" id="lo">Log out</a></div>
+<header class="mast"><h1>Polls</h1></header>
+<div id="gate" class="err" style="padding:20px"></div>
+<div id="app" style="display:none;padding:20px 0">
+<h2>New poll</h2>
+<input id="q" placeholder="Question (for example: Which season do you like best?)" maxlength="200">
+<div id="opts"></div>
+<button class="btn alt" id="add" type="button">+ Add option</button>
+<label style="display:block;margin-top:10px"><input type="checkbox" id="act" style="width:auto" checked> Show this poll to readers now</label>
+<div style="margin:12px 0"><button class="btn" id="save">Save poll</button> <span class="err" id="msg"></span></div>
+<h2 style="margin-top:28px">All polls</h2><div id="list"></div>
+</div></div>
+<script>
+const $=s=>document.querySelector(s);
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const post=(a,b)=>fetch('/api/poll?action='+a,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+$('#lo').onclick=async e=>{e.preventDefault();await fetch('/api/auth?action=me');await fetch('/api/auth?action=logout');location.href='/'};
+function addOpt(){const o=$('#opts');if(o.children.length>=5)return;const i=el('input');i.placeholder='Option '+(o.children.length+1);i.maxLength=80;o.append(i)}
+$('#add').onclick=addOpt;addOpt();addOpt();
+$('#save').onclick=async()=>{const m=$('#msg');const options=[...$('#opts').children].map(i=>i.value);
+ const r=await post('save',{question:$('#q').value,options,active:$('#act').checked});const j=await r.json();
+ if(!r.ok){m.textContent=j.error||'Failed';return}
+ m.textContent='Saved.';$('#q').value='';$('#opts').replaceChildren();addOpt();addOpt();load()};
+async function load(){const j=await (await fetch('/api/poll?all=1')).json();const L=$('#list');L.replaceChildren();
+ if(!j.polls.length){L.append(el('p','meta','No polls yet.'));return}
+ j.polls.forEach(p=>{const c=el('div','card');c.dataset.cat=p.active?'World':'';
+  c.append(el('h3',null,p.question),el('div','meta',p.active?'● Live now':'Closed'));
+  const total=p.counts.reduce((a,b)=>a+b,0);
+  p.options.forEach((o,i)=>c.append(el('div',null,o+': '+p.counts[i]+' vote'+(p.counts[i]===1?'':'s')+(total?' ('+Math.round(p.counts[i]*100/total)+'%)':''))));
+  const t=el('button','btn alt',p.active?'Close poll':'Make live');t.style.marginTop='8px';t.onclick=async()=>{await post('setactive',{id:p.id,active:!p.active});load()};
+  const d=el('button','btn alt','Delete');d.style.cssText='margin:8px 0 0 6px';d.onclick=async()=>{if(confirm('Delete this poll and its votes?')){await post('delete',{id:p.id});load()}};
+  c.append(t,d);L.append(c)})}
+(async()=>{const u=await (await fetch('/api/auth?action=me')).json();
+ if(u.role!=='admin'){$('#gate').textContent='Admins only.';const a=el('a',null,' Admin sign in');a.href='/admin-login.html';$('#gate').append(a);return}
+ $('#app').style.display='block';load()})();
+</script></body></html>
